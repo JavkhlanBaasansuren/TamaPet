@@ -2,6 +2,7 @@
 
 [![macOS шалгалт](https://github.com/JavkhlanBaasansuren/TamaPet/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/JavkhlanBaasansuren/TamaPet/actions/workflows/macos.yml)
 [![Release](https://img.shields.io/github/v/release/JavkhlanBaasansuren/TamaPet)](https://github.com/JavkhlanBaasansuren/TamaPet/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/JavkhlanBaasansuren/TamaPet)](LICENSE)
 
 Windows ба macOS дээр ажилладаг жижиг пиксель тэжээвэр, хувийн туслах. Таны үйлдлийг дуурайж, сануулга болон хийх ажлын жагсаалтыг хөтөлнө. 18 өөр дүрээс сонгож, эсвэл өөрийн зургаа дүр болгож болно. Бүх зүйл энэ компьютер дээр ажиллана: чатад бичсэн зүйл хаашаа ч илгээгдэхгүй.
 
@@ -143,3 +144,7 @@ Endpoint-ууд: `POST /say`, `/good` (бүжиглэнэ), `/bad` (гунигт
 - Гарын товч **дарагдсан эсэхийг** л тоолно. Ямар товч дарсныг хадгалдаггүй.
 - Аппын хувьд зөвхөн процессын нэрийг хардаг. Цонхны гарчгийг уншдаггүй. Нуугдах, дээр нь суухын тулд цонхнуудын байрлал, хэмжээг л хардаг.
 - Чатад бичсэн зүйл, санах ой, тэмдэглэл зөвхөн энэ компьютер дээр (`%APPDATA%\TamaPet`) хадгалагдана. Гадагш явдаг ганц зүйл нь цаг агаарыг асаасан үед Open-Meteo руу илгээх хотын координат.
+
+## Лиценз
+
+[MIT](LICENSE). Чөлөөтэй ашиглаж, өөрчилж, тарааж болно. Зөвхөн зохиогчийн эрхийн мэдэгдлийг хадгална.
