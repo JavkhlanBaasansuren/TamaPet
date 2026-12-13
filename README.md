@@ -2,6 +2,12 @@
 
 Windows дээр ажилладаг жижиг пиксель тэжээвэр, хувийн туслах. Таны үйлдлийг дуурайж, сануулга болон хийх ажлын жагсаалтыг хөтөлнө. 18 өөр дүрээс сонгож, эсвэл өөрийн зургаа дүр болгож болно. Бүх зүйл энэ компьютер дээр ажиллана: чатад бичсэн зүйл хаашаа ч илгээгдэхгүй.
 
+<p align="center">
+  <img src="docs/pet.png" alt="Ширээн дээрх тэжээвэр яриа хөөстэй" height="160">
+  &nbsp;&nbsp;
+  <img src="docs/gallery.png" alt="Дүрийн цуглуулга: 18 дүр" height="320">
+</p>
+
 ## Exe хувилбар (Python шаардлагагүй)
 
 **[⬇ TamaPet.exe татах](https://github.com/JavkhlanBaasansuren/TamaPet/releases/latest/download/TamaPet.exe)** (Windows, 64-bit, ~12 MB) · [Бүх хувилбар](https://github.com/JavkhlanBaasansuren/TamaPet/releases)
