@@ -36,7 +36,7 @@ jobs:
 
       - name: Оношлогоо (127.0.0.1 HTTP сервер Local Network асуулт гаргах эсэх)
         run: |
-          python -c "import http.server, threading, time; s = http.server.ThreadingHTTPServer(('127.0.0.1', 7799), http.server.BaseHTTPRequestHandler); threading.Thread(target=s.serve_forever, daemon=True).start(); time.sleep(8)" &
+          python -c "import http.server, threading, time, integrations; s = integrations._Server(('127.0.0.1', 7799), http.server.BaseHTTPRequestHandler); threading.Thread(target=s.serve_forever, daemon=True).start(); time.sleep(8)" &
           sleep 6
           screencapture -x out/diag/5_http_loopback.png || true
           wait

@@ -6,6 +6,7 @@ TamaPet-ийн жижиг HTTP API (127.0.0.1): бусад програм (жи�
 import json
 import os
 import secrets
+import socketserver
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -113,6 +114,16 @@ class _Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True})
 
 
+class _Server(ThreadingHTTPServer):
+    """HTTPServer.server_bind() нь socket.getfqdn() дууддаг. macOS дээр энэ нь локал сүлжээнд (mDNS) хайлт хийж
+    "Local Network" зөвшөөрлийн асуулт гаргаад, хариулах хүртэл тэжээврийн цонх гарахгүй түгжинэ. Тиймээс алгасна."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name, self.server_port = host, port
+
+
 class HttpApi:
     def __init__(self, cfg, bus, status_fn):
         self.cfg, self.bus, self.status_fn = cfg, bus, status_fn
@@ -123,7 +134,7 @@ class HttpApi:
         if not c.get("enabled", True):
             return
         try:
-            self.server = ThreadingHTTPServer(("127.0.0.1", int(c.get("port", 7777))), _Handler)
+            self.server = _Server(("127.0.0.1", int(c.get("port", 7777))), _Handler)
         except OSError as e:
             self.bus.put({"kind": "say", "source": "http",
                           "text": f"HTTP API асаж чадсангүй (порт {c.get('port')}): {e.strerror}"})
