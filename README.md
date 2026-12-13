@@ -4,7 +4,9 @@ Windows дээр ажилладаг жижиг пиксель тэжээвэр, 
 
 ## Exe хувилбар (Python шаардлагагүй)
 
-`dist\TamaPet.exe` нь ганц файл. Хаана ч хуулж аваад давхар дарахад ажиллана. Тохиргоо, зоос, санах ой нь `%APPDATA%\TamaPet`-д хадгалагдах тул exe-г солиход алдагдахгүй.
+**[⬇ TamaPet.exe татах](https://github.com/JavkhlanBaasansuren/TamaPet/releases/latest/download/TamaPet.exe)** (Windows, 64-bit, ~12 MB) · [Бүх хувилбар](https://github.com/JavkhlanBaasansuren/TamaPet/releases)
+
+`TamaPet.exe` нь ганц файл. Хаана ч хуулж аваад давхар дарахад ажиллана. Тохиргоо, зоос, санах ой нь `%APPDATA%\TamaPet`-д хадгалагдах тул exe-г солиход алдагдахгүй.
 
 - Анх асаахад Windows SmartScreen "Windows protected your PC" гэж анхааруулж магадгүй: **More info → Run anyway**. Exe гарын үсэггүй учраас ингэдэг.
 - Антивирус хааж магадгүй. Учир нь тэжээвэр бичихийг дуурайхын тулд гарын товчны төлөвийг уншдаг (ямар товч дарсныг хадгалдаггүй).
