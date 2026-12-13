@@ -27,6 +27,19 @@ jobs:
       - name: Import (macplat, tamapet)
         run: python -c "import plat, macplat, tamapet; print('import OK')"
 
+      - name: Оношлогоо (цонхны байрлал, тунгалаг байдал)
+        run: |
+          mkdir -p out/diag
+          python ci/mac_diag.py out/diag 2>&1 | tee out/diag/diag.log
+          rm -f "$HOME/Library/Application Support/TamaPet/config.json"
+
+      - name: Оношлогоо (127.0.0.1 HTTP сервер Local Network асуулт гаргах эсэх)
+        run: |
+          python -c "import http.server, threading, time; s = http.server.ThreadingHTTPServer(('127.0.0.1', 7799), http.server.BaseHTTPRequestHandler); threading.Thread(target=s.serve_forever, daemon=True).start(); time.sleep(8)" &
+          sleep 6
+          screencapture -x out/diag/5_http_loopback.png || true
+          wait
+
       - name: Эх кодоос асаах + дэлгэцийн зураг
         run: |
           mkdir -p out
