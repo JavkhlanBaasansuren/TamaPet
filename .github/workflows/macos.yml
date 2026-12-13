@@ -29,6 +29,7 @@ jobs:
 
       - name: Оношлогоо (цонхны байрлал, тунгалаг байдал)
         run: |
+          set -o pipefail
           mkdir -p out/diag
           python ci/mac_diag.py out/diag 2>&1 | tee out/diag/diag.log
           rm -f "$HOME/Library/Application Support/TamaPet/config.json"

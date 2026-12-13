@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 import tkinter as tk  # noqa: E402
 
-import plat  # noqa: E402
+import macplat  # noqa: E402
 import tamapet  # noqa: E402
 
 # HTTP API-г унтраана: "Local Network" асуулт HTTP-ээс болж байгаа эсэхийг ялгахын тулд
@@ -62,17 +62,30 @@ def info(tag):
         log(f"{tag}.attributes", repr(e))
 
 
+def safe(fn, nxt=None):
+    def run():
+        try:
+            fn()
+        except Exception:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            if nxt:
+                r.after(300, nxt)
+    return run
+
+
 def step0():
+    shot("0_start.png")  # тэжээврийг асаасны дараах анхны байдал (Local Network асуулт гарсан эсэх)
     log("tk.patchlevel", r.tk.call("info", "patchlevel"))
     log("tk.windowingsystem", r.tk.call("tk", "windowingsystem"))
     log("screen(tk)", (r.winfo_screenwidth(), r.winfo_screenheight()))
-    log("plat._screens", plat._screens())
+    log("macplat._screens", macplat._screens())
     log("pet.vs", pet.vs)
     log("pet.wa", pet.wa)
     log("pet.S/CW/CH", (pet.S, pet.CW, pet.CH))
     info("t5")
     shot("1_normal.png")
-    r.after(500, step_backdrop)
+    r.after(500, safe(step_backdrop, step_opaque_safe))
 
 
 def step_backdrop():
@@ -89,7 +102,7 @@ def step_backdrop():
     def done():
         shot("2_backdrop.png")
         back.destroy()
-        r.after(300, step_opaque)
+        r.after(300, step_opaque_safe)
 
     r.after(600, done)
 
@@ -130,6 +143,10 @@ def step_gallery():
     r.after(1500, done)
 
 
-r.after(5000, step0)
+def step_opaque_safe():
+    safe(step_opaque, step_gallery)()
+
+
+r.after(5000, safe(step0, safe(step_backdrop, step_opaque_safe)))
 r.after(60000, lambda: os._exit(2))  # хамгаалалт
 pet.run()
