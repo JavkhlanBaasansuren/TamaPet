@@ -1,6 +1,7 @@
 # TamaPet — олон дүртэй ширээний тэжээвэр
 
 [![macOS шалгалт](https://github.com/JavkhlanBaasansuren/TamaPet/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/JavkhlanBaasansuren/TamaPet/actions/workflows/macos.yml)
+[![Release](https://img.shields.io/github/v/release/JavkhlanBaasansuren/TamaPet)](https://github.com/JavkhlanBaasansuren/TamaPet/releases/latest)
 
 Windows ба macOS дээр ажилладаг жижиг пиксель тэжээвэр, хувийн туслах. Таны үйлдлийг дуурайж, сануулга болон хийх ажлын жагсаалтыг хөтөлнө. 18 өөр дүрээс сонгож, эсвэл өөрийн зургаа дүр болгож болно. Бүх зүйл энэ компьютер дээр ажиллана: чатад бичсэн зүйл хаашаа ч илгээгдэхгүй.
 
