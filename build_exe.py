@@ -136,4 +136,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # Гаралтыг файл руу чиглүүлэхэд Windows cp1252 ашигладаг тул кирилл текст хэвлэхэд UnicodeEncodeError гардаг
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     main()
