@@ -10,7 +10,7 @@ Windows ба macOS дээр ажилладаг жижиг пиксель тэж�
 
 ## Exe хувилбар (Python шаардлагагүй)
 
-**[⬇ TamaPet.exe татах](https://github.com/JavkhlanBaasansuren/TamaPet/releases/latest/download/TamaPet.exe)** (Windows, 64-bit, ~12 MB) · [Бүх хувилбар](https://github.com/JavkhlanBaasansuren/TamaPet/releases)
+**[⬇ TamaPet.exe татах](https://github.com/JavkhlanBaasansuren/TamaPet/releases/latest/download/TamaPet.exe)** (Windows, 64-bit, ~12 MB) · **[⬇ TamaPet-mac.zip татах](https://github.com/JavkhlanBaasansuren/TamaPet/releases/latest/download/TamaPet-mac.zip)** (macOS, Apple Silicon, ~11 MB) · [Бүх хувилбар](https://github.com/JavkhlanBaasansuren/TamaPet/releases)
 
 `TamaPet.exe` нь ганц файл. Хаана ч хуулж аваад давхар дарахад ажиллана. Тохиргоо, зоос, санах ой нь `%APPDATA%\TamaPet`-д хадгалагдах тул exe-г солиход алдагдахгүй.
 
@@ -24,6 +24,10 @@ Windows ба macOS дээр ажилладаг жижиг пиксель тэж�
 2. `start.bat` дээр давхар дарна.
 
 ## macOS
+
+**Бэлэн app:** [TamaPet-mac.zip татах](https://github.com/JavkhlanBaasansuren/TamaPet/releases/latest/download/TamaPet-mac.zip) (Apple Silicon M1/M2/M3/M4; Intel Mac дээр доорх аргаар эх кодоос ажиллуулна). Задлаад `TamaPet.app`-г Applications руу зөөнө. Гарын үсэггүй тул анх асаахдаа app дээр баруун товч → **Open** (эсвэл доорх 4-р алхам).
+
+Эх кодоос ажиллуулах:
 
 1. Python 3.10+ tkinter-тэй хэрэгтэй. [python.org](https://www.python.org/downloads/macos/)-ийн суулгагчид tkinter аль хэдийн орсон байдаг. Homebrew ашиглаж байгаа бол `brew install python-tk`.
 2. Терминалд: `python3 tamapet.py`. Эсвэл нэг удаа `chmod +x start.command` хийгээд `start.command` дээр давхар дарна.
