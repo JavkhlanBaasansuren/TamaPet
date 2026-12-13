@@ -1,16 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-TamaPet — ширээний хөдөлгөөнт тэжээвэр, олон дүртэй жижиг туслах (Windows).
-Python 3 + tkinter + ctypes. Нэмэлт сан шаардахгүй, бүх зүйл энэ компьютер дээр ажиллана.
+TamaPet — ширээний хөдөлгөөнт тэжээвэр, олон дүртэй жижиг туслах (Windows, macOS).
+Python 3 + tkinter + ctypes (winplat.py / macplat.py). Нэмэлт сан шаардахгүй, бүх зүйл энэ компьютер дээр ажиллана.
 
-Ажиллуулах:  start.bat  (эсвэл: pythonw tamapet.py)
+Ажиллуулах:  Windows: start.bat (эсвэл pythonw tamapet.py);  macOS: start.command (эсвэл python3 tamapet.py)
 Удирдлага:
   - Чирж зөөнө (цонхны дээд ирмэг дээр тавьж болно), нэг дарвал илбэнэ, давхар дарвал чат нээгдэнэ
   - Баруун товч -> цэс (Дүр сонгох... -> дүрийн цуглуулга)
 Нууцлал: гарын товч ДАРАГДСАН ЭСЭХИЙГ л тоолно, ямар товч гэдгийг хадгалдаггүй.
 Чатад бичсэн зүйл хаашаа ч илгээгдэхгүй (зөвхөн цаг агаар асаасан бол хотын координат Open-Meteo руу явна).
 """
-import ctypes
 import json
 import os
 import queue
@@ -18,20 +17,13 @@ import math
 import random
 import re
 import shutil
-import subprocess
 import sys
 import threading
 import time
 import traceback
 from collections import deque
-from ctypes import wintypes
 import tkinter as tk
 from tkinter import filedialog
-
-try:
-    import winsound
-except ImportError:  # pragma: no cover
-    winsound = None
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from integrations import HttpApi, load_config, save_config  # noqa: E402
@@ -40,245 +32,31 @@ import extras  # noqa: E402
 import fun  # noqa: E402
 import gallery  # noqa: E402
 
-# ---------------------------------------------------------------- Win32 ----
-try:
-    ctypes.windll.shcore.SetProcessDpiAwareness(2)  # per-monitor
-except Exception:
-    try:
-        ctypes.windll.user32.SetProcessDPIAware()
-    except Exception:
-        pass
+# ------------------------------------------------------------- Платформ ----
+# Win32 (winplat.py) / macOS (macplat.py) — plat.py аль нэгийг нь сонгоно
+from plat import (TRANSP, UI_FONT, cursor_pos, fix_unicode_entry, foreground_app, hiding_windows,  # noqa: E402
+                  idle_seconds, is_window, left_button_down, monitor_work_area, new_key_presses,
+                  perch_window, primary_work_area, system_scale, virtual_screen, window_at,
+                  _frame_rect, _hideable)
+import plat  # noqa: E402
 
-user32 = ctypes.windll.user32
-kernel32 = ctypes.windll.kernel32
-dwmapi = ctypes.windll.dwmapi
-user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
-user32.GetAsyncKeyState.restype = ctypes.c_short
-user32.GetForegroundWindow.restype = wintypes.HWND
-user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
-user32.GetWindowThreadProcessId.restype = wintypes.DWORD
-user32.SystemParametersInfoW.argtypes = [wintypes.UINT, wintypes.UINT, ctypes.c_void_p, wintypes.UINT]
-user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
-user32.MonitorFromPoint.restype = wintypes.HANDLE
-user32.IsZoomed.argtypes = [wintypes.HWND]
-user32.IsIconic.argtypes = [wintypes.HWND]
-user32.IsWindowVisible.argtypes = [wintypes.HWND]
-user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
-user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
-dwmapi.DwmGetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
-kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-kernel32.OpenProcess.restype = wintypes.HANDLE
-kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-kernel32.QueryFullProcessImageNameW.argtypes = [
-    wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
-kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
-kernel32.CreateMutexW.restype = wintypes.HANDLE
-_ENUM_PROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-user32.EnumWindows.argtypes = [_ENUM_PROC, wintypes.LPARAM]
-user32.WindowFromPoint.argtypes = [wintypes.POINT]
-user32.WindowFromPoint.restype = wintypes.HWND
-user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
-user32.GetAncestor.restype = wintypes.HWND
-user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
-user32.IsWindow.argtypes = [wintypes.HWND]
-
-OWN_PID = os.getpid()
 FROZEN = getattr(sys, "frozen", False)  # PyInstaller exe-ээр ажиллаж байгаа эсэх
 
 
 def launch_command(*extra):
-    """Өөрийгөө дахин ажиллуулах команд: exe бол exe-г, скрипт бол pythonw + скриптийг."""
+    """Өөрийгөө дахин ажиллуулах команд: exe/app бол түүнийг, скрипт бол pythonw (Windows) + скриптийг."""
     if FROZEN:
         return [sys.executable, *extra]
-    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-    return [pyw if os.path.exists(pyw) else sys.executable, os.path.abspath(__file__), *extra]
-
-
-class LASTINPUTINFO(ctypes.Structure):
-    _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
-
-
-class MONITORINFO(ctypes.Structure):
-    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
-                ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
-
-
-user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MONITORINFO)]
-
-
-def cursor_pos():
-    p = wintypes.POINT()
-    user32.GetCursorPos(ctypes.byref(p))
-    return p.x, p.y
-
-
-def primary_work_area():
-    r = wintypes.RECT()
-    user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(r), 0)  # SPI_GETWORKAREA
-    return r.left, r.top, r.right, r.bottom
-
-
-def monitor_work_area(x, y):
-    mon = user32.MonitorFromPoint(wintypes.POINT(int(x), int(y)), 2)  # MONITOR_DEFAULTTONEAREST
-    mi = MONITORINFO()
-    mi.cbSize = ctypes.sizeof(MONITORINFO)
-    if mon and user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
-        r = mi.rcWork
-        return r.left, r.top, r.right, r.bottom
-    return primary_work_area()
-
-
-def virtual_screen():
-    left, top = user32.GetSystemMetrics(76), user32.GetSystemMetrics(77)
-    return left, top, left + user32.GetSystemMetrics(78), top + user32.GetSystemMetrics(79)
-
-
-user32.ToUnicodeEx.argtypes = [wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_ubyte),
-                               wintypes.LPWSTR, ctypes.c_int, wintypes.UINT, wintypes.HKL]
-user32.GetKeyboardLayout.argtypes = [wintypes.DWORD]
-user32.GetKeyboardLayout.restype = wintypes.HKL
-user32.GetKeyboardState.argtypes = [ctypes.POINTER(ctypes.c_ubyte)]
-user32.MapVirtualKeyW.argtypes = [wintypes.UINT, wintypes.UINT]
-
-
-def real_key_char(vk):
-    """Идэвхтэй гарын байрлалаар (монгол гэх мэт) товчны жинхэнэ Unicode тэмдэгт."""
-    state = (ctypes.c_ubyte * 256)()
-    user32.GetKeyboardState(state)
-    buf = ctypes.create_unicode_buffer(8)
-    # flag 4: гарын dead-key төлөвийг өөрчлөхгүй
-    n = user32.ToUnicodeEx(vk, user32.MapVirtualKeyW(vk, 0), state, buf, 8, 4, user32.GetKeyboardLayout(0))
-    return buf.value[:n] if n > 0 else ""
-
-
-def fix_unicode_entry(entry):
-    """Tk Windows дээр ү, ө зэрэг cp1251-д байхгүй үсгийг '?' болгодог алдааг тойрч гарна."""
-    def on_key(ev):
-        if ev.state & 0x4 or ev.state & 0x20000:  # Ctrl / Alt хослолд хөндөхгүй
-            return None
-        ch = real_key_char(ev.keycode)
-        if len(ch) == 1 and ord(ch) > 127 and ch != ev.char:
-            try:
-                entry.delete("sel.first", "sel.last")
-            except tk.TclError:
-                pass
-            entry.insert("insert", ch)
-            return "break"
-        return None
-
-    entry.bind("<KeyPress>", on_key, add="+")
-
-
-def idle_seconds():
-    lii = LASTINPUTINFO()
-    lii.cbSize = ctypes.sizeof(LASTINPUTINFO)
-    if not user32.GetLastInputInfo(ctypes.byref(lii)):
-        return 0.0
-    return ((kernel32.GetTickCount() - lii.dwTime) & 0xFFFFFFFF) / 1000.0
-
-
-def _window_pid(hwnd):
-    pid = wintypes.DWORD()
-    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    return pid.value
-
-
-def foreground_app():
-    """Идэвхтэй цонхны процессын нэр (жишээ: 'chrome.exe'). Цонхны гарчгийг уншдаггүй."""
-    hwnd = user32.GetForegroundWindow()
-    if not hwnd:
-        return None
-    h = kernel32.OpenProcess(0x1000, False, _window_pid(hwnd))  # PROCESS_QUERY_LIMITED_INFORMATION
-    if not h:
-        return None
-    try:
-        buf = ctypes.create_unicode_buffer(520)
-        size = wintypes.DWORD(520)
-        if kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
-            return os.path.basename(buf.value).lower()
-    finally:
-        kernel32.CloseHandle(h)
-    return None
-
-
-def perch_window():
-    """Тэжээвэр суух боломжтой идэвхтэй цонхны хүрээ. 'own' = өөрийн цонх (өмнөхийг хадгална)."""
-    hwnd = user32.GetForegroundWindow()
-    if not hwnd:
-        return None
-    if _window_pid(hwnd) == OWN_PID:
-        return "own"
-    if user32.IsZoomed(hwnd) or user32.IsIconic(hwnd) or not user32.IsWindowVisible(hwnd):
-        return None
-    cls = ctypes.create_unicode_buffer(64)
-    user32.GetClassNameW(hwnd, cls, 64)
-    if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
-        return None
-    r = wintypes.RECT()
-    if dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:  # EXTENDED_FRAME_BOUNDS
-        user32.GetWindowRect(hwnd, ctypes.byref(r))
-    if r.right - r.left < 200:
-        return None
-    return r.left, r.top, r.right, r.bottom
-
-
-def _frame_rect(hwnd):
-    r = wintypes.RECT()
-    if dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:  # EXTENDED_FRAME_BOUNDS
-        user32.GetWindowRect(hwnd, ctypes.byref(r))
-    return r.left, r.top, r.right, r.bottom
-
-
-def _hideable(hwnd):
-    """Ард нь нуугдаж болох энгийн цонх уу (харагддаг, жижигрүүлээгүй, бүтэн дэлгэц биш, өөрийнх биш)."""
-    if (not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd) or user32.IsZoomed(hwnd)
-            or _window_pid(hwnd) == OWN_PID or user32.GetWindowLongW(hwnd, -20) & 0x80):  # WS_EX_TOOLWINDOW
-        return False
-    cloaked = wintypes.DWORD()  # өөр виртуал ширээний / нуугдмал UWP цонх
-    if dwmapi.DwmGetWindowAttribute(hwnd, 14, ctypes.byref(cloaked), ctypes.sizeof(cloaked)) == 0 and cloaked.value:
-        return False
-    cls = ctypes.create_unicode_buffer(64)
-    user32.GetClassNameW(hwnd, cls, 64)
-    return cls.value not in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd")
-
-
-def hiding_windows():
-    """Нээлттэй цонхнуудын хүрээ: [(hwnd, зүүн, дээд, баруун, доод)]. Гарчгийг уншдаггүй, зөвхөн байрлал."""
-    found = []
-
-    def visit(hwnd, _lparam):
-        try:
-            if _hideable(hwnd):
-                rect = _frame_rect(hwnd)
-                if rect[2] - rect[0] >= 200 and rect[3] - rect[1] >= 120:
-                    found.append((hwnd,) + rect)
-        except Exception:
-            pass
-        return True
-
-    user32.EnumWindows(_ENUM_PROC(visit), 0)
-    return found
-
-
-def window_at(x, y):
-    """(x, y) цэг дээр хамгийн дээр байгаа цонхны үндсэн hwnd."""
-    return user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(int(x), int(y))), 2)  # GA_ROOT
-
-
-def system_scale():
-    try:
-        return max(1.0, user32.GetDpiForSystem() / 96.0)
-    except Exception:
-        return 1.0
+    pyw = os.path.join(os.path.dirname(sys.executable), plat.SCRIPT_LAUNCHER or "")
+    exe = pyw if plat.SCRIPT_LAUNCHER and os.path.exists(pyw) else sys.executable
+    return [exe, os.path.abspath(__file__), *extra]
 
 
 # ----------------------------------------------------------------- Data ----
-DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "TamaPet")
+DATA_DIR = os.path.join(plat.DATA_BASE, "TamaPet")  # Windows: %APPDATA%, macOS: ~/Library/Application Support
 STATE_FILE = os.path.join(DATA_DIR, "state.json")
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
 LOG_FILE = os.path.join(DATA_DIR, "error.log")
-STARTUP_FILE = os.path.join(os.environ.get("APPDATA", ""),
-                            r"Microsoft\Windows\Start Menu\Programs\Startup", "TamaPet.vbs")
 
 DEFAULT_STATE = {
     "name": "Бөнжгөр",
@@ -461,26 +239,29 @@ GLYPHS.update(fun.FUN_GLYPHS)
 EYES.update(fun.EYES_EXTRA)
 SKINS_DIR = os.path.join(DATA_DIR, "skins")
 
-TRANSP = "#ff00ff"
-
 APP_TALK = [
-    (("code.exe", "idea64", "idea.exe", "pycharm", "devenv", "sublime", "notepad++", "eclipse", "cursor"),
+    # Windows: процессын нэр (code.exe), macOS: аппын нэр жижиг үсгээр (visual studio code, xcode)
+    (("code.exe", "idea64", "idea.exe", "pycharm", "devenv", "sublime", "notepad++", "eclipse", "cursor",
+      "visual studio code", "code", "xcode", "intellij", "webstorm", "android studio"),
      ["Код бичих цаг боллоо!", "Bug барья!", "Би ч бас програмчилж сурмаар байна..."]),
-    (("chrome", "msedge", "firefox", "opera", "brave"),
+    (("chrome", "msedge", "microsoft edge", "firefox", "opera", "brave", "safari"),
      ["Интернэт... юу хайж байна?", "Сонирхолтой юм олдвол надад хэлээрэй"]),
-    (("outlook", "thunderbird"), ["Шуудан шалгая", "Шинэ имэйл ирсэн үү?"]),
+    (("outlook", "thunderbird", "mail"), ["Шуудан шалгая", "Шинэ имэйл ирсэн үү?"]),
     (("teams", "slack", "telegram", "discord", "zoom", "skype", "whatsapp", "viber"),
      ["Чат уу? Мэндчилгээг минь дамжуулаарай", "Хурал уу? Би чимээгүй байя"]),
     (("excel",), ["Тоонууд!", "Томьёогоо зөв бичээрэй"]),
-    (("winword",), ["Бичиг баримт уу? Үсгийн алдаа шалгаарай"]),
-    (("powerpnt",), ["Илтгэл үү? Амжилт!"]),
-    (("windowsterminal", "cmd.exe", "powershell", "wt.exe", "pwsh", "mintty", "bash"),
-     ["Терминал! Хакер шиг харагдаж байна", "Хар дэлгэц... болгоомжтой"]),
+    (("winword", "microsoft word", "pages"), ["Бичиг баримт уу? Үсгийн алдаа шалгаарай"]),
+    (("powerpnt", "powerpoint", "keynote"), ["Илтгэл үү? Амжилт!"]),
+    # metatrader-ийг terminal-аас өмнө: "terminal" түлхүүр "terminal64"-тэй давхцахгүйн тулд
     (("terminal64", "metatrader", "metaeditor"), ["Арилжаа уу? Амжилт!", "Стоп лоссоо тавиарай"]),
+    (("windowsterminal", "cmd.exe", "powershell", "wt.exe", "pwsh", "mintty", "bash",
+      "terminal", "iterm", "warp", "ghostty"),
+     ["Терминал! Хакер шиг харагдаж байна", "Хар дэлгэц... болгоомжтой"]),
     (("spotify", "vlc", "music"), ["Хөгжим! Бүжиглэе"]),
 ]
 SKIP_APPS = {"python.exe", "pythonw.exe", "explorer.exe", "searchhost.exe",
-             "shellexperiencehost.exe", "startmenuexperiencehost.exe", "lockapp.exe"}
+             "shellexperiencehost.exe", "startmenuexperiencehost.exe", "lockapp.exe",
+             "python", "tamapet", "finder", "loginwindow", "dock", "spotlight"}  # macOS
 
 PET_PHRASES = ["Хи хи!", "Гижигтэй байна!", "Би чамд хайртай", "Ммм~", "Дахиад!", "Пюү!"]
 WEEKDAYS = ["Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба", "Ням"]
@@ -507,16 +288,12 @@ SOUNDS = {
 
 def play_sound(name, seq=None):
     """seq өгвөл SOUNDS-ийн оронд түүнийг тоглоно (дүр бүрийн өөрийн дуу)."""
-    if not winsound:
+    if not plat.HAS_SOUND:
         return
 
     def run():
         try:
-            for freq, dur in seq or SOUNDS.get(name, []):
-                if freq:
-                    winsound.Beep(freq, dur)
-                else:
-                    time.sleep(dur / 1000)
+            plat.play_tones(seq or SOUNDS.get(name, []))
         except Exception:
             pass
 
@@ -535,7 +312,7 @@ class Ball:
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
         self.win.config(bg=TRANSP)
-        self.win.attributes("-transparentcolor", TRANSP)
+        plat.set_transparent(self.win)
         c = tk.Canvas(self.win, width=self.size, height=self.size, bg=TRANSP, highlightthickness=0, cursor="hand2")
         c.pack()
         c.create_oval(1, 1, self.size - 1, self.size - 1, fill="#ff7043", outline="#bf360c", width=2)
@@ -616,7 +393,7 @@ class Pet:
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         self.root.config(bg=TRANSP)
-        self.root.attributes("-transparentcolor", TRANSP)
+        plat.set_transparent(self.root)
         self.canvas = tk.Canvas(self.root, width=self.CW, height=self.CH, bg=TRANSP,
                                 highlightthickness=0, cursor="hand2")
         self.canvas.pack()
@@ -647,7 +424,6 @@ class Pet:
         self.heart_until = 0.0
         self.bang_until = 0.0
         self.pill_until = 0.0
-        self.prev_keys = [False] * 256
         self.key_times = deque()
         # бичих анимацийг жинхэнэ товч дарахтай синк хийнэ (зөвхөн тоо/цаг, ямар товч гэдгийг биш)
         self.key_count, self.last_key_at = 0, 0.0
@@ -732,7 +508,7 @@ class Pet:
         self.bub.overrideredirect(True)
         self.bub.attributes("-topmost", True)
         self.bub.withdraw()
-        self.bub_lbl = tk.Label(self.bub, text="", bg="#fffdf2", fg="#222", font=("Segoe UI", 10),
+        self.bub_lbl = tk.Label(self.bub, text="", bg="#fffdf2", fg="#222", font=(UI_FONT, 10),
                                 justify="left", wraplength=300, padx=8, pady=5, bd=1, relief="solid")
         self.bub_lbl.pack()
         self.bub_lbl.bind("<Button-1>", lambda e: self.hide_bubble())
@@ -743,6 +519,8 @@ class Pet:
         self.canvas.bind("<ButtonRelease-1>", self.on_release)
         self.canvas.bind("<Double-Button-1>", lambda e: self.open_chat())
         self.canvas.bind("<Button-3>", self.show_menu)
+        if sys.platform == "darwin":  # Aqua Tk 8.6 баруун товчийг Button-2 гэж өгдөг
+            self.canvas.bind("<Button-2>", self.show_menu)
 
         self.custom_skins = extras.load_custom_skins(SKINS_DIR, S)
         self.http = HttpApi(self.cfg, self.bus, self.http_status)
@@ -890,7 +668,7 @@ class Pet:
         if h and h["hwnd"] and now >= self.hide_check:  # цонх хөдөлсөн, хаагдсан бол шинэ газар хайна
             self.hide_check = now + 1.0
             hw = h["hwnd"]
-            if not user32.IsWindow(hw) or not _hideable(hw) or _frame_rect(hw) != h["rect"]:
+            if not is_window(hw) or not _hideable(hw) or _frame_rect(hw) != h["rect"]:
                 h = None
         if h is None:
             h = self.hide = self.pick_hideout()
@@ -1068,23 +846,20 @@ class Pet:
     def poll_input(self, now):
         self.cursor = cursor_pos()
         self.user_idle = idle_seconds()
-        for vk in range(0x08, 0xFF):
-            down = bool(user32.GetAsyncKeyState(vk) & 0x8000)
-            if down and not self.prev_keys[vk]:
-                self.key_times.append(now)  # зөвхөн цаг хугацааг хадгална
-                if vk >= 0x08 and vk not in (0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5):
-                    self.key_count += 1
-                    self.last_key_at = now
-                    if self.key_count % 3 == 0:  # дэлгэцнээс жижиг "үсэг" хөвж гарна
-                        self.type_bits.append((now, random.randrange(3)))
-            self.prev_keys[vk] = down
+        downs, typed = new_key_presses()  # хэдэн товч дарсныг л тоолно, аль товч гэдгийг биш
+        self.key_times.extend([now] * downs)  # зөвхөн цаг хугацааг хадгална
+        for _ in range(typed):
+            self.key_count += 1
+            self.last_key_at = now
+            if self.key_count % 3 == 0:  # дэлгэцнээс жижиг "үсэг" хөвж гарна
+                self.type_bits.append((now, random.randrange(3)))
         while self.key_times and now - self.key_times[0] > 2.0:
             self.key_times.popleft()
         self.key_rate = len(self.key_times)
         self.typing = self.st["mimic_typing"] and self.key_rate >= 2
 
         self.check_tickle(now)
-        lmb = bool(user32.GetAsyncKeyState(0x01) & 0x8000)
+        lmb = left_button_down()
         if lmb and not self.prev_lmb and not self.cursor_over_me():
             self.click_times.append(now)  # атаархлын тоолуур (зөвхөн цаг)
         if lmb and not self.prev_lmb and self.drag is None and not self.cursor_over_me():
@@ -1509,14 +1284,13 @@ class Pet:
         return "Наалт цаас наалаа! Чирж зөөж, × дарж хаана."
 
     def play_rain(self, on):
-        if not winsound:
+        if not plat.HAS_SOUND:
             return
         try:
             if on:
-                path = fun.make_rain_wav(os.path.join(DATA_DIR, "rain.wav"))
-                winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP)
+                plat.play_loop(fun.make_rain_wav(os.path.join(DATA_DIR, "rain.wav")))
             else:
-                winsound.PlaySound(None, winsound.SND_PURGE)
+                plat.stop_loop()
             self.rain_playing = on
         except Exception:
             log_error()
@@ -2289,7 +2063,7 @@ class Pet:
         self.apps_var = tk.BooleanVar(value=self.st["mimic_apps"])
         self.perch_var = tk.BooleanVar(value=self.st["perch"])
         self.sound_var = tk.BooleanVar(value=self.st["sound"])
-        self.auto_var = tk.BooleanVar(value=os.path.exists(STARTUP_FILE))
+        self.auto_var = tk.BooleanVar(value=plat.autostart_enabled())
         m = tk.Menu(self.root, tearoff=0)
         m.add_command(label="Ярих / команд бичих...", command=self.open_chat)
         m.add_command(label="Дүр сонгох...", command=self.open_gallery)
@@ -2467,7 +2241,7 @@ class Pet:
             self.say('Тэмдэглэл алга. "тэмдэглэ: ..." гэж бичээрэй.')
             return
         try:
-            os.startfile(path)
+            plat.open_path(path)
         except Exception:
             self.say(path)
 
@@ -2500,7 +2274,7 @@ class Pet:
         self.say("Энэ хавтсанд PNG зураг хийгээд 'Дахин эхлүүлэх'-ийг дарна уу. "
                  "16x16 бол пиксель дүр, том зураг бол дугуй хүрээтэй дүр болно.", 9000)
         try:
-            os.startfile(SKINS_DIR)
+            plat.open_path(SKINS_DIR)
         except Exception:
             pass
 
@@ -2510,7 +2284,7 @@ class Pet:
             self.say("Энэ сард тэмдэглэл алга. Орой надад өдрөө ярьж өгөөрэй!")
             return
         try:
-            os.startfile(path)
+            plat.open_path(path)
         except Exception:
             self.say(path)
 
@@ -2531,23 +2305,21 @@ class Pet:
 
     def open_config(self):
         try:
-            os.startfile(CONFIG_FILE)
+            plat.open_path(CONFIG_FILE)
         except Exception:
             self.say(CONFIG_FILE)
 
     def restart(self):
         self.quit()
-        subprocess.Popen(launch_command("--restart"), creationflags=0x08000000)
+        plat.popen_hidden(launch_command("--restart"))
 
     def set_autostart(self, on):
         try:
+            was_on = plat.autostart_enabled()
+            plat.set_autostart(on, launch_command())
             if on:
-                quoted = " ".join(f'""{part}""' for part in launch_command())
-                with open(STARTUP_FILE, "w", encoding="utf-16") as fh:
-                    fh.write(f'CreateObject("WScript.Shell").Run "{quoted}", 0, False\r\n')
-                self.say("Windows асахад би хамт асна!")
-            elif os.path.exists(STARTUP_FILE):
-                os.remove(STARTUP_FILE)
+                self.say("Компьютер асахад би хамт асна!")
+            elif was_on:
                 self.say("За, автоматаар асахгүй.")
         except Exception:
             log_error()
@@ -2627,20 +2399,20 @@ class Pet:
         w.minsize(380, 300)
         frame = tk.Frame(w)
         frame.pack(fill="both", expand=True, padx=8, pady=(8, 4))
-        txt = tk.Text(frame, wrap="word", font=("Segoe UI", 10), state="disabled", bg="#fbfbfd",
+        txt = tk.Text(frame, wrap="word", font=(UI_FONT, 10), state="disabled", bg="#fbfbfd",
                       relief="flat", padx=8, pady=6, height=16, width=56)
         sb = tk.Scrollbar(frame, command=txt.yview)
         txt.config(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         txt.pack(side="left", fill="both", expand=True)
-        txt.tag_config("me_who", foreground="#2b6cb0", font=("Segoe UI", 10, "bold"))
-        txt.tag_config("pet_who", foreground="#2f855a", font=("Segoe UI", 10, "bold"))
+        txt.tag_config("me_who", foreground="#2b6cb0", font=(UI_FONT, 10, "bold"))
+        txt.tag_config("pet_who", foreground="#2f855a", font=(UI_FONT, 10, "bold"))
         txt.tag_config("sys_who", foreground="#999")
-        txt.tag_config("sys", foreground="#888", font=("Segoe UI", 9))
+        txt.tag_config("sys", foreground="#888", font=(UI_FONT, 9))
         self.chat_text = txt
         bottom = tk.Frame(w)
         bottom.pack(fill="x", padx=8, pady=(0, 8))
-        e = tk.Entry(bottom, font=("Segoe UI", 11))
+        e = tk.Entry(bottom, font=(UI_FONT, 11))
         e.pack(side="left", fill="x", expand=True, ipady=3)
         fix_unicode_entry(e)
         self.chat_entry = e
@@ -2661,7 +2433,7 @@ class Pet:
 
         tk.Button(bottom, text="Илгээх", command=go).pack(side="left", padx=(6, 0))
         tk.Label(w, text='"тусламж" — командууд  |  "дүр" — дүр солих  |  Esc — хаах',
-                 fg="#888", font=("Segoe UI", 8)).pack(anchor="w", padx=8, pady=(0, 6))
+                 fg="#888", font=(UI_FONT, 8)).pack(anchor="w", padx=8, pady=(0, 6))
         e.bind("<Return>", go)
         e.bind("<Up>", up)
         w.bind("<Escape>", lambda _ev: w.destroy())
@@ -3065,13 +2837,9 @@ class Pet:
 
 
 def main():
-    if sys.platform != "win32":
-        print("TamaPet зөвхөн Windows дээр ажиллана.")
-        return
     if "--restart" in sys.argv:
         time.sleep(1.5)  # хуучин процесс дуусахыг хүлээнэ
-    kernel32.CreateMutexW(None, False, "TamaPet_single_instance_mutex")
-    if kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+    if not plat.single_instance(DATA_DIR):
         return
     try:
         Pet().run()

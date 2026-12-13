@@ -4,7 +4,6 @@ TamaPet нэмэлтүүд: малгай/дагалдах хэрэгсэл, дэ
 цас, эрвээхэй, хоолойгоор унших (TTS), өдрийн тэмдэглэл, өөрийн зурсан дүр.
 (Бэлэн дүрүүд characters.py-д.)
 """
-import ctypes
 import json
 import math
 import os
@@ -14,8 +13,8 @@ import time
 import tkinter as tk
 import urllib.request
 
-CREATE_NO_WINDOW = 0x08000000
-TRANSP = "#ff00ff"
+import plat
+from plat import TRANSP
 
 EXTRA_HATS = {
     "cap": ({2: ".....RRRRRR.....", 3: "....RRRRRRRR....", 4: "....RRRRRRRRRRR."}, {"R": "#2f6fd6"}),
@@ -124,19 +123,15 @@ _speaker = None
 
 
 def speak(text):
-    """Windows-ийн хоолойгоор уншина. Монгол хоолой байхгүй тул латинаар хөрвүүлж уншина."""
+    """Системийн хоолойгоор уншина (Windows: System.Speech, macOS: say). Монгол хоолой байхгүй тул латинаар хөрвүүлж уншина."""
     global _speaker
     if _speaker and _speaker.poll() is None:
         _speaker.kill()
     t = translit(text)[:500]
     if not t.strip():
         return
-    cmd = ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-           "Add-Type -AssemblyName System.Speech; "
-           "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = 1; "
-           "$s.Speak([Console]::In.ReadToEnd())"]
     try:
-        _speaker = subprocess.Popen(cmd, stdin=subprocess.PIPE, creationflags=CREATE_NO_WINDOW)
+        _speaker = plat.popen_hidden(plat.speak_command(), stdin=subprocess.PIPE)
         _speaker.stdin.write(t.encode("ascii", "ignore"))
         _speaker.stdin.close()
     except Exception:
@@ -246,11 +241,6 @@ def load_custom_skins(skins_dir, S=5):
 
 
 # ----------------------------------------------------------------- Цас ----
-_u32 = ctypes.windll.user32
-_u32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
-_u32.SetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
-
-
 class Snow:
     """Ширээн дээр цас бууна. Цонх хулганы товшилтыг нэвтрүүлдэг (click-through)."""
 
@@ -263,7 +253,7 @@ class Snow:
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
         self.win.config(bg=TRANSP)
-        self.win.attributes("-transparentcolor", TRANSP)
+        plat.set_transparent(self.win)
         self.win.geometry(f"{self.w}x{self.h}+{left}+{top}")
         self.c = tk.Canvas(self.win, width=self.w, height=self.h, bg=TRANSP, highlightthickness=0)
         self.c.pack()
@@ -279,13 +269,7 @@ class Snow:
             self.destroy()
 
     def _click_through(self):
-        try:
-            hwnd = int(self.win.wm_frame(), 16)
-            style = _u32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE
-            _u32.SetWindowLongW(hwnd, -20, style | 0x80000 | 0x20 | 0x80)  # LAYERED|TRANSPARENT|TOOLWINDOW
-            return bool(_u32.GetWindowLongW(hwnd, -20) & 0x20)
-        except Exception:
-            return False
+        return plat.click_through(self.win)
 
     def footprint(self, x, y, size):
         """Дэлгэцийн (x, y) цэгт жижиг мөр үлдээнэ."""
@@ -338,7 +322,7 @@ class Butterfly:
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
         self.win.config(bg=TRANSP)
-        self.win.attributes("-transparentcolor", TRANSP)
+        plat.set_transparent(self.win)
         self.c = tk.Canvas(self.win, width=self.w, height=self.h, bg=TRANSP, highlightthickness=0)
         self.c.pack()
         self.color = random.choice(["#ff9f1c", "#ff6fa8", "#7bd389", "#5ad1e8", "#c77dff"])
