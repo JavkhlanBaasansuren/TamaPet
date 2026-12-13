@@ -64,16 +64,19 @@ jobs:
 
       - name: TamaPet.app асаах + дэлгэцийн зураг
         run: |
-          dist/TamaPet.app/Contents/MacOS/TamaPet > out/run_app.log 2>&1 &
-          PID=$!
+          echo "LSUIElement: $(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' dist/TamaPet.app/Contents/Info.plist)"
+          # Хэрэглэгч шиг LaunchServices-ээр асаана (Info.plist-ийн LSUIElement зөвхөн ингэж асаахад үйлчилнэ)
+          open --stdout "$PWD/out/run_app.log" --stderr "$PWD/out/run_app.log" dist/TamaPet.app
           sleep 20
           screencapture -x out/screen_app.png || echo "screencapture амжилтгүй"
-          if ! kill -0 "$PID" 2>/dev/null; then
+          PID=$(pgrep -f "TamaPet.app/Contents/MacOS/TamaPet" | head -1)
+          if [ -z "$PID" ]; then
             echo "::error::TamaPet.app эрт гарсан"
             cat out/run_app.log
             exit 1
           fi
-          kill "$PID"; sleep 2
+          echo "PID: $PID"
+          pkill -f "TamaPet.app/Contents/MacOS/TamaPet"; sleep 2
           echo "--- log ---"; cat out/run_app.log
 
       - name: Алдааны лог цуглуулах
