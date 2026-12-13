@@ -5,6 +5,8 @@
 """
 import tkinter as tk
 
+from plat import UI_FONT
+
 import characters
 
 BG = "#f4f6fb"
@@ -33,8 +35,8 @@ class Gallery:
         w.resizable(False, False)
         head = tk.Frame(w, bg=BG)
         head.pack(fill="x", padx=14, pady=(12, 6))
-        tk.Label(head, text="Дүрээ сонгоорой", bg=BG, fg="#1f2433", font=("Segoe UI", 13, "bold")).pack(side="left")
-        self.coin_lbl = tk.Label(head, bg=BG, fg="#9a6b00", font=("Segoe UI", 11, "bold"))
+        tk.Label(head, text="Дүрээ сонгоорой", bg=BG, fg="#1f2433", font=(UI_FONT, 13, "bold")).pack(side="left")
+        self.coin_lbl = tk.Label(head, bg=BG, fg="#9a6b00", font=(UI_FONT, 11, "bold"))
         self.coin_lbl.pack(side="right")
         self.grid_fr = tk.Frame(w, bg=BG)
         self.grid_fr.pack(padx=10)
@@ -46,18 +48,18 @@ class Gallery:
         self.stage.pack(side="left", padx=10, pady=10)
         info = tk.Frame(det, bg=CARD)
         info.pack(side="left", fill="both", expand=True, padx=(4, 12), pady=10)
-        self.name_lbl = tk.Label(info, bg=CARD, fg="#1f2433", font=("Segoe UI", 14, "bold"), anchor="w")
+        self.name_lbl = tk.Label(info, bg=CARD, fg="#1f2433", font=(UI_FONT, 14, "bold"), anchor="w")
         self.name_lbl.pack(fill="x")
-        self.hello_lbl = tk.Label(info, bg=CARD, fg="#4b5266", font=("Segoe UI", 10), anchor="w",
+        self.hello_lbl = tk.Label(info, bg=CARD, fg="#4b5266", font=(UI_FONT, 10), anchor="w",
                                   justify="left", wraplength=330)
         self.hello_lbl.pack(fill="x", pady=(2, 0))
-        self.trait_lbl = tk.Label(info, bg=CARD, fg="#8a90a3", font=("Segoe UI", 9), anchor="w", justify="left")
+        self.trait_lbl = tk.Label(info, bg=CARD, fg="#8a90a3", font=(UI_FONT, 9), anchor="w", justify="left")
         self.trait_lbl.pack(fill="x", pady=(2, 8))
         btns = tk.Frame(info, bg=CARD)
         btns.pack(fill="x", side="bottom")
-        self.act_btn = tk.Button(btns, font=("Segoe UI", 10, "bold"), padx=14, pady=4, command=self.act)
+        self.act_btn = tk.Button(btns, font=(UI_FONT, 10, "bold"), padx=14, pady=4, command=self.act)
         self.act_btn.pack(side="left")
-        tk.Button(btns, text="Өөрийн зураг нэмэх...", font=("Segoe UI", 9), padx=8, pady=4,
+        tk.Button(btns, text="Өөрийн зураг нэмэх...", font=(UI_FONT, 9), padx=8, pady=4,
                   command=pet.add_skin).pack(side="right")
 
         self.build_cards()
@@ -140,9 +142,9 @@ class Gallery:
             fr.grid(row=i // COLS, column=i % COLS, padx=3, pady=3)
             cv = tk.Canvas(fr, width=21 * g, height=17 * g, bg=TILE, highlightthickness=0)
             cv.pack(padx=3, pady=(3, 0))
-            name = tk.Label(fr, text=self.info(key)[0], bg=CARD, fg="#1f2433", font=("Segoe UI", 9, "bold"))
+            name = tk.Label(fr, text=self.info(key)[0], bg=CARD, fg="#1f2433", font=(UI_FONT, 9, "bold"))
             name.pack()
-            status = tk.Label(fr, bg=CARD, font=("Segoe UI", 8))
+            status = tk.Label(fr, bg=CARD, font=(UI_FONT, 8))
             status.pack(pady=(0, 3))
             for wid in (fr, cv, name, status):
                 wid.bind("<Button-1>", lambda _e, k=key: self.show(k))

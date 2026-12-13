@@ -1,16 +1,21 @@
 # -*- coding: utf-8 -*-
 """
-TamaPet.exe бүтээх:
+TamaPet бүтээх (PyInstaller өөр OS-д зориулж бүтээж чаддаггүй — Mac хувилбарыг Mac дээр бүтээнэ):
+Windows:
   python build_exe.py            -> dist/TamaPet/TamaPet.exe (хавтас; антивирус нэг удаа шалгаад хурдан асна)
   python build_exe.py --onefile  -> dist/TamaPet.exe (ганц файл; асах бүрд %TEMP%-д задарч, антивирус дахин шалгана)
-  1. Бөнжгөрийн sprite-аас tamapet.ico үүсгэнэ (16/32/48/64 px)
-  2. PyInstaller-ээр exe болгоно
+macOS:
+  python3 build_exe.py           -> dist/TamaPet.app + dist/TamaPet-mac.zip (Dock-д харагдахгүй, цэс нь баруун товчинд)
+  1. Бөнжгөрийн sprite-аас tamapet.ico (16/32/48/64 px) / tamapet.icns (128/256/512 px) үүсгэнэ
+  2. PyInstaller-ээр exe / app болгоно
 Шаардлага: pip install pyinstaller
 """
 import os
+import plistlib
 import struct
 import subprocess
 import sys
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -51,7 +56,69 @@ def make_icon(path, sizes=(16, 32, 48, 64)):
         fh.write(out + b"".join(images))
 
 
+def _png_image(size):
+    scale = size // 16
+    raw = bytearray()
+    for y in range(size):
+        raw.append(0)  # filter: none
+        row = SPRITE[y // scale]
+        for x in range(size):
+            ch = row[x // scale]
+            if ch == ".":
+                raw += b"\x00\x00\x00\x00"
+            else:
+                c = COLORS[ch]
+                raw += bytes((int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16), 255))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
+
+
+def make_icns(path):
+    """ICNS: PNG агуулсан ic07/ic08/ic09 (128/256/512 px) элементүүд."""
+    body = b""
+    for kind, size in ((b"ic07", 128), (b"ic08", 256), (b"ic09", 512)):
+        png = _png_image(size)
+        body += kind + struct.pack(">I", len(png) + 8) + png
+    with open(path, "wb") as fh:
+        fh.write(b"icns" + struct.pack(">I", len(body) + 8) + body)
+
+
+def main_mac():
+    icns = os.path.join(HERE, "tamapet.icns")
+    make_icns(icns)
+    print("icon:", icns)
+    dist = os.path.join(HERE, "dist")
+    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed",
+           "--name", "TamaPet", "--icon", icns, "--osx-bundle-identifier", "com.tamapet.pet",
+           "--distpath", dist, "--workpath", os.path.join(HERE, "build"),
+           "--specpath", os.path.join(HERE, "build"),
+           os.path.join(HERE, "tamapet.py")]
+    print(" ".join(cmd))
+    subprocess.check_call(cmd, cwd=HERE)
+    app = os.path.join(dist, "TamaPet.app")
+    info = os.path.join(app, "Contents", "Info.plist")
+    with open(info, "rb") as fh:
+        pl = plistlib.load(fh)
+    pl["LSUIElement"] = True  # ширээний тэжээвэр: Dock-д дүрс, дээд цэс гаргахгүй
+    pl["NSHighResolutionCapable"] = True
+    with open(info, "wb") as fh:
+        plistlib.dump(pl, fh)
+    # Info.plist өөрчлөгдсөн тул ad-hoc гарын үсгийг шинэчилнэ (Apple Silicon дээр гарын үсэггүй app асахгүй)
+    subprocess.call(["codesign", "--force", "--deep", "--sign", "-", app])
+    zip_path = os.path.join(dist, "TamaPet-mac.zip")
+    if os.path.exists(zip_path):
+        os.remove(zip_path)
+    subprocess.check_call(["ditto", "-c", "-k", "--keepParent", app, zip_path])
+    print("\nБэлэн:", app, "\nТараах:", zip_path)
+
+
 def main():
+    if sys.platform == "darwin":
+        return main_mac()
     ico = os.path.join(HERE, "tamapet.ico")
     make_icon(ico)
     print("icon:", ico)

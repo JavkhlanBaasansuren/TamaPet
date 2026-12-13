@@ -1,0 +1,98 @@
+name: macOS шалгалт
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Орчин
+        run: |
+          sw_vers
+          uname -m
+          python -c "import tkinter, sys; print(sys.version); print('Tk', tkinter.TkVersion)"
+
+      - name: Compile
+        run: python -m py_compile *.py
+
+      - name: Import (macplat, tamapet)
+        run: python -c "import plat, macplat, tamapet; print('import OK')"
+
+      - name: Оношлогоо (цонхны байрлал, тунгалаг байдал)
+        run: |
+          set -o pipefail
+          mkdir -p out/diag
+          python ci/mac_diag.py out/diag 2>&1 | tee out/diag/diag.log
+          rm -f "$HOME/Library/Application Support/TamaPet/config.json"
+
+      - name: Оношлогоо (127.0.0.1 HTTP сервер Local Network асуулт гаргах эсэх)
+        run: |
+          python -c "import http.server, threading, time, integrations; s = integrations._Server(('127.0.0.1', 7799), http.server.BaseHTTPRequestHandler); threading.Thread(target=s.serve_forever, daemon=True).start(); time.sleep(8)" &
+          sleep 6
+          screencapture -x out/diag/5_http_loopback.png || true
+          wait
+
+      - name: Эх кодоос асаах + дэлгэцийн зураг
+        run: |
+          mkdir -p out
+          python tamapet.py > out/run_source.log 2>&1 &
+          PID=$!
+          sleep 15
+          screencapture -x out/screen_source.png || echo "screencapture амжилтгүй"
+          if ! kill -0 "$PID" 2>/dev/null; then
+            echo "::error::tamapet.py эрт гарсан"
+            cat out/run_source.log
+            exit 1
+          fi
+          kill "$PID"; sleep 2
+          echo "--- log ---"; cat out/run_source.log
+
+      - name: TamaPet.app бүтээх
+        run: |
+          pip install pyinstaller
+          python build_exe.py
+          ls -la dist
+
+      - name: TamaPet.app асаах + дэлгэцийн зураг
+        run: |
+          echo "LSUIElement: $(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' dist/TamaPet.app/Contents/Info.plist)"
+          # Хэрэглэгч шиг LaunchServices-ээр асаана (Info.plist-ийн LSUIElement зөвхөн ингэж асаахад үйлчилнэ)
+          open --stdout "$PWD/out/run_app.log" --stderr "$PWD/out/run_app.log" dist/TamaPet.app
+          sleep 20
+          screencapture -x out/screen_app.png || echo "screencapture амжилтгүй"
+          PID=$(pgrep -f "TamaPet.app/Contents/MacOS/TamaPet" | head -1)
+          if [ -z "$PID" ]; then
+            echo "::error::TamaPet.app эрт гарсан"
+            cat out/run_app.log
+            exit 1
+          fi
+          echo "PID: $PID"
+          pkill -f "TamaPet.app/Contents/MacOS/TamaPet"; sleep 2
+          echo "--- log ---"; cat out/run_app.log
+
+      - name: Алдааны лог цуглуулах
+        if: always()
+        run: |
+          mkdir -p out
+          cp -R "$HOME/Library/Application Support/TamaPet" out/data 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-result
+          path: out/
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: TamaPet-mac
+          path: dist/TamaPet-mac.zip

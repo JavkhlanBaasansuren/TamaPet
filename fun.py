@@ -3,7 +3,6 @@
 TamaPet-ийн 3 дахь багц: зан чанар, нүүрний хувирал, Цагаан сар, салхи, борооны чимээ,
 нар мандах/жаргах, хоол чирэх, наалт цаас, сүүдэр, хурдан тэмдэглэл.
 """
-import ctypes
 import math
 import os
 import random
@@ -12,7 +11,8 @@ import time
 import tkinter as tk
 import wave
 
-TRANSP = "#ff00ff"
+import plat
+from plat import TRANSP, UI_FONT
 
 # -------------------------------------------------------------- Зан чанар ----
 # walk: сэлгүүцэх магадлал, idle_sleep: хэрэглэгч хэдэн секунд хөдлөхгүй бол унтах,
@@ -146,20 +146,7 @@ def note_append(data_dir, text):
 
 
 # ------------------------------------------------------------ туслах ----
-_u32 = ctypes.windll.user32
-_u32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
-_u32.SetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
-
-
-def click_through(win):
-    try:
-        win.update_idletasks()
-        hwnd = int(win.wm_frame(), 16)
-        style = _u32.GetWindowLongW(hwnd, -20)
-        _u32.SetWindowLongW(hwnd, -20, style | 0x80000 | 0x20 | 0x80)  # LAYERED|TRANSPARENT|TOOLWINDOW
-        return bool(_u32.GetWindowLongW(hwnd, -20) & 0x20)
-    except Exception:
-        return False
+click_through = plat.click_through  # товшилт нэвтрүүлэх (Windows: WS_EX_TRANSPARENT, macOS: ignoresMouseEvents)
 
 
 def _overlay_window(root):
@@ -167,7 +154,7 @@ def _overlay_window(root):
     w.overrideredirect(True)
     w.attributes("-topmost", True)
     w.config(bg=TRANSP)
-    w.attributes("-transparentcolor", TRANSP)
+    plat.set_transparent(w)
     return w
 
 
@@ -299,13 +286,13 @@ class StickyNote:
         inner.pack(padx=1, pady=1)
         bar = tk.Frame(inner, bg="#ffe066", cursor="fleur")
         bar.pack(fill="x")
-        tk.Label(bar, text="📌", bg="#ffe066", font=("Segoe UI Emoji", 8)).pack(side="left", padx=3)
+        tk.Label(bar, text="📌", bg="#ffe066", font=(plat.EMOJI_FONT, 8)).pack(side="left", padx=3)
         tk.Label(bar, text=time.strftime("%m/%d %H:%M", time.localtime(note.get("t", time.time()))),
-                 bg="#ffe066", fg="#7a6a1a", font=("Segoe UI", 8)).pack(side="left")
-        x = tk.Label(bar, text="×", bg="#ffe066", fg="#7a6a1a", font=("Segoe UI", 10, "bold"), cursor="hand2")
+                 bg="#ffe066", fg="#7a6a1a", font=(UI_FONT, 8)).pack(side="left")
+        x = tk.Label(bar, text="×", bg="#ffe066", fg="#7a6a1a", font=(UI_FONT, 10, "bold"), cursor="hand2")
         x.pack(side="right", padx=4)
         x.bind("<Button-1>", lambda e: self.close())
-        body = tk.Label(inner, text=note["text"], bg="#fff3a8", fg="#3a3200", font=("Segoe UI", 10),
+        body = tk.Label(inner, text=note["text"], bg="#fff3a8", fg="#3a3200", font=(UI_FONT, 10),
                         justify="left", wraplength=170, padx=8, pady=6, anchor="w")
         body.pack(fill="both")
         for wid in (bar, body):
