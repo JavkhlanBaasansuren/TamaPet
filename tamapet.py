@@ -394,6 +394,8 @@ class Pet:
         self.root.attributes("-topmost", True)
         self.root.config(bg=TRANSP)
         plat.set_transparent(self.root)
+        plat.hide_dock_icon()
+        self.root.after(500, plat.hide_dock_icon)  # Tk апп-ыг идэвхжүүлэхдээ буцаан Regular болгож магадгүй
         self.canvas = tk.Canvas(self.root, width=self.CW, height=self.CH, bg=TRANSP,
                                 highlightthickness=0, cursor="hand2")
         self.canvas.pack()

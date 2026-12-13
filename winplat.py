@@ -361,3 +361,8 @@ def set_autostart(on, cmd):
             fh.write(f'CreateObject("WScript.Shell").Run "{quoted}", 0, False\r\n')
     elif os.path.exists(AUTOSTART_FILE):
         os.remove(AUTOSTART_FILE)
+
+
+def hide_dock_icon():
+    """macOS-д л хэрэгтэй (Dock-ийн дүрс нуух); Windows-д юу ч хийхгүй."""
+    return False

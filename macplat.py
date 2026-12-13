@@ -79,6 +79,7 @@ _msg_int = _proto(ctypes.c_int)
 _msg_cstr = _proto(ctypes.c_char_p)
 _msg_void = _proto(None)
 _msg_set_bool = _proto(None, ctypes.c_bool)
+_msg_bool_long = _proto(ctypes.c_bool, ctypes.c_long)
 _msg_rect = _proto(CGRect, addr=_MSG_STRET)
 _SEL = {}
 
@@ -249,6 +250,18 @@ def new_key_presses():
 def left_button_down():
     try:
         return bool(_cg.CGEventSourceButtonState(_COMBINED, 0))
+    except Exception:
+        return False
+
+
+# ------------------------------------------------------------- Dock ----
+def hide_dock_icon():
+    """Dock-ийн дүрс, дээд цэсийг нууна (NSApplicationActivationPolicyAccessory = 1).
+    Tk Aqua эхлэхдээ апп-ыг Regular болгодог тул Info.plist-ийн LSUIElement үл тоогддог; Tk-ийн дараа дахин тохируулна."""
+    try:
+        with _Pool():
+            app = _msg_id(_cls("NSApplication"), _sel("sharedApplication"))
+            return bool(_msg_bool_long(app, _sel("setActivationPolicy:"), 1))
     except Exception:
         return False
 
